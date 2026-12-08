@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorteio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #1e1b4b; color: #1f2937; padding: 24px 16px; }
+  main { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px; }
+  h1 { text-align: center; margin-bottom: 20px; }
+  h2 { font-size: 1rem; }
+  .abas, .linha { display: flex; gap: 8px; margin-bottom: 16px; }
+  .linha > label { flex: 1; min-width: 0; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 12px; font: inherit; background: #e5e7eb; }
+  button:disabled { opacity: .5; cursor: default; }
+  .abas button { flex: 1; }
+  .abas button.ativa, #sortear { background: #4f46e5; color: #fff; font-weight: 700; }
+  #sortear { width: 100%; font-size: 1.15rem; }
+  label { display: block; font-size: .9rem; }
+  input[type=number], textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; margin-top: 4px; }
+  textarea { min-height: 160px; resize: vertical; }
+  #contador { font-size: .85rem; color: #6b7280; margin: 4px 0 16px; }
+  .opcao { margin-bottom: 16px; }
+  #erro { color: #b91c1c; text-align: center; margin-top: 12px; }
+  #resultado { text-align: center; font-size: 2rem; font-weight: 800; margin: 20px 0; min-height: 3rem; overflow-wrap: anywhere; color: #4f46e5; }
+  .topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .topo button { padding: 6px 10px; font-size: .85rem; }
+  ol { padding-left: 20px; font-size: .9rem; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  #resultado.revelado { animation: revela .7s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes revela { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #confete { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+  #palco { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #000; opacity: 0; transition: opacity .8s; }
+  #palco.apagado { opacity: 1; }
+  #palco.saindo { opacity: 0; transition-duration: 1.2s; }
+  #cena { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 45%, #5b2a86 0%, #1a0a2e 55%, #05010a 100%);
+    transform: scale(.08); opacity: 0; transition: transform 1.6s cubic-bezier(.3,.6,.2,1), opacity .8s; }
+  #palco.perto #cena { transform: scale(1); opacity: 1; }
+  #cena::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 18%; background: linear-gradient(#7c4a21, #2b1608); }
+  .cortina { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 5;
+    background: repeating-linear-gradient(90deg, #5c0711 0, #b3152a 22px, #5c0711 44px); filter: drop-shadow(0 0 14px #000);
+    transition: width 1.5s ease-in-out, clip-path 1.5s ease-in-out; }
+  .cortina.esq { left: 0; clip-path: polygon(0 0, 100% 0, 100% 30%, 100% 62%, 100% 80%, 100% 100%, 0 100%); }
+  .cortina.dir { right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 80%, 0 62%, 0 30%); }
+  #palco.aberto .cortina { width: 20%; }
+  #palco.aberto .cortina.esq { clip-path: polygon(0 0, 100% 0, 85% 30%, 42% 62%, 70% 80%, 90% 100%, 0 100%); }
+  #palco.aberto .cortina.dir { clip-path: polygon(0 0, 100% 0, 100% 100%, 10% 100%, 30% 80%, 58% 62%, 15% 30%); }
+  .amarra { position: absolute; top: 61%; width: 9%; height: 16px; z-index: 6; border-radius: 8px; background: linear-gradient(#fde68a, #b45309); opacity: 0; transition: opacity .4s; }
+  #palco.aberto .amarra { opacity: 1; transition-delay: 1.2s; }
+  .amarra.esq { left: 0; } .amarra.dir { right: 0; }
+  .sanefa { position: absolute; top: 0; left: 0; right: 0; height: 56px; z-index: 7;
+    background: radial-gradient(circle at 50% 0, #b3152a 68%, transparent 70%) 0 0 / 90px 100% repeat-x; }
+  .roleta { position: relative; z-index: 4; width: min(68vw, 560px); height: 270px; overflow: hidden; border: 5px solid #fbbf24; border-radius: 20px; background: #12081f; box-shadow: 0 0 40px #fbbf2488; }
+  .roleta div.item { height: 90px; line-height: 90px; padding: 0 10px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; font-size: clamp(1.4rem, 5vw, 2.6rem); font-weight: 800; }
+  .roleta .sombra { position: absolute; inset: 0; background: linear-gradient(#12081f 0, transparent 38%, transparent 62%, #12081f 100%); }
+  .roleta .marca { position: absolute; left: 0; right: 0; top: 90px; height: 90px; border-block: 3px solid #fbbf24; background: #fbbf2422; }
+  .roleta.parou .marca { animation: brilho .4s ease-in-out infinite alternate; }
+  @keyframes brilho { to { background: #fbbf2466; box-shadow: 0 0 30px #fbbf24; } }
+  #todos { position: relative; z-index: 4; width: min(68vw, 560px); max-height: 18vh; overflow: auto; margin-top: 16px; text-align: center; color: #fde68a; font-weight: 700; overflow-wrap: anywhere; }
+
+</style>
+</head>
+<body>
+<main>
+  <h1>🎲 Sorteio</h1>
+
+  <div class="abas">
+    <button type="button" id="aba-numeros" class="ativa">Números</button>
+    <button type="button" id="aba-nomes">Nomes</button>
+  </div>
+
+  <section id="painel-numeros">
+    <div class="linha">
+      <label>De <input type="number" id="min" value="1" step="1"></label>
+      <label>Até <input type="number" id="max" value="100" step="1"></label>
+    </div>
+  </section>
+
+  <section id="painel-nomes" hidden>
+    <label>Um nome por linha <textarea id="nomes" placeholder="Ana&#10;Bruno&#10;Carla"></textarea></label>
+    <p id="contador">0 nomes</p>
+  </section>
+
+  <div class="linha">
+    <label>Quantos sortear <input type="number" id="qtd" value="1" min="1" max="1000" step="1"></label>
+  </div>
+  <label class="opcao"><input type="checkbox" id="sem-repetir" checked> Não repetir resultados no mesmo sorteio</label>
+
+  <label class="opcao"><input type="checkbox" id="som" checked style="margin:0"> Som de tambores</label>
+  <button type="button" id="sortear">Sortear</button>
+  <p id="erro" role="alert"></p>
+  <div id="resultado" aria-live="polite"></div>
+
+  <div class="topo">
+    <h2>Histórico</h2>
+    <button type="button" id="limpar">Limpar</button>
+  </div>
+  <ol id="historico" reversed></ol>
+</main>
+<div id="palco" role="status" hidden>
+ <div id="cena">
+  <div class="sanefa"></div>
+  <div class="cortina esq"></div><div class="cortina dir"></div>
+  <div class="amarra esq"></div><div class="amarra dir"></div>
+  <div class="roleta"><div id="fita"></div><div class="marca"></div><div class="sombra"></div></div>
+  <p id="todos"></p>
+ </div>
+</div>
+<canvas id="confete" aria-hidden="true"></canvas>
+
+<script>
+const $ = id => document.getElementById(id);
+let modo = 'numeros';
+
+// Inteiro aleatório de 0 a n-1, sem viés (rejeita a sobra da divisão)
+function aleatorio(n) {
+  const limite = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limite);
+  return buf[0] % n;
+}
+
+// Sorteia posições de 0 a total-1
+function sortearIndices(total, qtd, semRepetir) {
+  const escolhidos = [];
+  const usados = new Set();
+  while (escolhidos.length < qtd) {
+    const i = aleatorio(total);
+    if (semRepetir && usados.has(i)) continue;
+    usados.add(i);
+    escolhidos.push(i);
+  }
+  return escolhidos;
+}
+
+const listaNomes = () => $('nomes').value.split('\n').map(n => n.trim()).filter(Boolean);
+
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const ALTURA = 90, DURACAO = 5000;
+let audio;
+
+// Batida de tambor sintetizada (ruído filtrado), sem arquivos de áudio
+function batida(quando, volume, duracao, tipo, freq) {
+  const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * duracao), audio.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  const fonte = audio.createBufferSource(), filtro = audio.createBiquadFilter(), ganho = audio.createGain();
+  fonte.buffer = buf; filtro.type = tipo; filtro.frequency.value = freq; ganho.gain.value = volume;
+  fonte.connect(filtro).connect(ganho).connect(audio.destination);
+  fonte.start(quando);
+}
+
+// Rufar crescente durante o giro e prato no final
+function tambores() {
+  if (!$('som').checked) return;
+  try {
+    const t0 = audio.currentTime, fim = DURACAO / 1000;
+    for (let t = 0; t < fim - .1; t += .055) batida(t0 + t, .2 + .6 * t / fim, .09, 'lowpass', 900);
+    batida(t0 + fim, 1, .7, 'lowpass', 180);    // bumbo
+    batida(t0 + fim, .6, 1.8, 'highpass', 5000); // prato
+  } catch (e) { /* sem áudio: o sorteio continua */ }
+}
+
+// Roleta de 3 posições: os nomes descem e desaceleram até o sorteado (resultado já definido)
+async function girar(vencedor, amostra) {
+  const PASSOS = 45, itens = [];
+  for (let i = 0; i < PASSOS + 3; i++) {
+    let v = amostra();
+    for (let t = 0; t < 10 && (v === itens[i - 1] || (i < 3 && v === vencedor)); t++) v = amostra();
+    itens.push(i === 1 ? vencedor : v);
+  }
+  const fita = $('fita');
+  fita.replaceChildren(...itens.map(v => Object.assign(document.createElement('div'), { className: 'item', textContent: v })));
+  const posicionar = pos => fita.style.transform = `translateY(${-(pos - 1) * ALTURA}px)`;
+  posicionar(PASSOS + 1);
+  tambores();
+  await new Promise(fim => {
+    const inicio = performance.now();
+    (function quadro() {
+      const t = Math.min((performance.now() - inicio) / DURACAO, 1);
+      posicionar(1 + PASSOS * (1 - t) ** 3);
+      t < 1 ? requestAnimationFrame(quadro) : fim();
+    })();
+  });
+}
+
+// O navegador só libera áudio a partir de um clique
+function liberarAudio() {
+  if (!$('som').checked) return;
+  try { audio ??= new AudioContext(); audio.resume(); } catch (e) {}
+}
+
+// Luzes apagam, palco se aproxima, cortinas abrem
+async function entrarNoPalco() {
+  const palco = $('palco');
+  palco.className = '';
+  $('fita').replaceChildren();
+  palco.hidden = false;
+  palco.offsetWidth; // aplica o estado inicial antes de animar
+  palco.classList.add('apagado');
+  await esperar(900);
+  palco.classList.add('perto');
+  await esperar(1700);
+  palco.classList.add('aberto');
+  await esperar(1600);
+}
+
+async function sairDoPalco() {
+  $('palco').classList.add('saindo');
+  await esperar(1200);
+  $('palco').hidden = true;
+}
+
+function confete() {
+  const c = $('confete'), ctx = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const cores = ['#f43f5e', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
+  const pecas = Array.from({ length: 160 }, (_, i) => ({
+    x: c.width / 2, y: c.height / 2,
+    vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 3,
+    cor: cores[i % cores.length], giro: Math.random() * 6
+  }));
+  const inicio = performance.now();
+  (function quadro(agora) {
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (agora - inicio > 3000) return;
+    for (const p of pecas) {
+      p.x += p.vx; p.y += p.vy; p.vy += .35; p.vx *= .98; p.giro += .2;
+      ctx.fillStyle = p.cor;
+      ctx.fillRect(p.x, p.y, 9, 9 * Math.abs(Math.cos(p.giro)));
+    }
+    requestAnimationFrame(quadro);
+  })(inicio);
+}
+
+function trocarModo(novo) {
+  modo = novo;
+  for (const m of ['numeros', 'nomes']) {
+    $('painel-' + m).hidden = m !== novo;
+    $('aba-' + m).classList.toggle('ativa', m === novo);
+  }
+  $('erro').textContent = '';
+  $('resultado').textContent = '';
+  $('resultado').className = '';
+}
+
+function preparar() {
+  const qtd = Number($('qtd').value);
+  const semRepetir = $('sem-repetir').checked;
+  if (!Number.isInteger(qtd) || qtd < 1 || qtd > 1000) throw 'Sorteie entre 1 e 1000 resultados.';
+
+  let total, item;
+  if (modo === 'numeros') {
+    const a = $('min').value.trim(), b = $('max').value.trim();
+    const min = Number(a), max = Number(b);
+    if (!a || !b || !Number.isSafeInteger(min) || !Number.isSafeInteger(max)) throw 'Informe números inteiros no intervalo.';
+    if (min > max) throw 'O valor inicial deve ser menor ou igual ao final.';
+    total = max - min + 1;
+    if (total > 0x100000000) throw 'Intervalo grande demais.';
+    item = i => min + i;
+  } else {
+    const nomes = listaNomes();
+    if (nomes.length < 2) throw 'Digite pelo menos 2 nomes.';
+    total = nomes.length;
+    item = i => nomes[i];
+  }
+  if (semRepetir && qtd > total) throw `Só há ${total} opções para sortear sem repetir.`;
+  return { sorteados: sortearIndices(total, qtd, semRepetir).map(item), amostra: () => item(aleatorio(total)) };
+}
+
+$('sortear').addEventListener('click', async () => {
+  $('erro').textContent = '';
+  $('resultado').textContent = '';
+  $('resultado').className = '';
+  let sorteio;
+  try { sorteio = preparar(); }
+  catch (e) { $('erro').textContent = e; return; }
+
+  const controles = document.querySelectorAll('button, input, textarea');
+  controles.forEach(c => c.disabled = true);
+  const texto = sorteio.sorteados.join(', ');
+  const roleta = document.querySelector('.roleta');
+  roleta.classList.remove('parou');
+  $('todos').textContent = '';
+  liberarAudio();
+  await entrarNoPalco();
+  await esperar(500);
+
+  await girar(sorteio.sorteados[0], sorteio.amostra);
+  roleta.classList.add('parou');
+  if (sorteio.sorteados.length > 1) $('todos').textContent = 'Sorteados: ' + texto;
+  confete();
+  await esperar(3000);
+
+  $('resultado').className = 'revelado';
+  $('resultado').textContent = texto;
+  const li = document.createElement('li');
+  li.textContent = `${new Date().toLocaleString('pt-BR')} — ${texto}`;
+  $('historico').prepend(li);
+  await sairDoPalco();
+  controles.forEach(c => c.disabled = false);
+});
+
+$('aba-numeros').addEventListener('click', () => trocarModo('numeros'));
+$('aba-nomes').addEventListener('click', () => trocarModo('nomes'));
+$('limpar').addEventListener('click', () => $('historico').replaceChildren());
+$('nomes').addEventListener('input', () => {
+  const n = listaNomes().length;
+  $('contador').textContent = `${n} ${n === 1 ? 'nome' : 'nomes'}`;
+});
+</script>
+</body>
+</html>
